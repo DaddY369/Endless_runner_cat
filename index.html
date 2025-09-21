@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Endless Runner Cat</title>
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background-color: #0b132b; /* Dark blue */
+      color: #fff;
+      font-family: Arial, sans-serif;
+    }
+
+    canvas {
+      background-color: #1c2541;
+      border: 2px solid #3a506b;
+      display: block;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+      background: rgba(0,0,0,0.6);
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .overlay button {
+      padding: 10px 20px;
+      font-size: 18px;
+      background: #3a506b;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .overlay button:hover {
+      background: #5bc0be;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="900" height="350"></canvas>
+
+  <!-- Start Screen -->
+  <div id="startScreen" class="overlay">
+    <h1>Endless Runner Cat</h1>
+    <button id="startBtn">Start Game</button>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameOverScreen" class="overlay" style="display:none;">
+    <h1>Game Over</h1>
+    <button id="retryBtn">Retry</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let groundY = 310; // ground level
+    let gameStarted = false;
+    let gameOver = false;
+
+    let cat, trees, clouds, score, gameSpeed;
+
+    function resetGame() {
+      cat = { 
+        x: 50, 
+        y: groundY, 
+        width: 28, 
+        height: 28, 
+        dy: 0, 
+        gravity: 0.6, 
+        jumpPower: -11, 
+        grounded: true 
+      };
+      trees = [];
+      clouds = [];
+      score = 0;
+      gameSpeed = 6; 
+      gameOver = false;
+    }
+
+    function drawCat() {
+      ctx.font = `${cat.height}px Arial`;
+      ctx.fillText("🐱", cat.x, cat.y);
+    }
+
+    function drawTrees() {
+      trees.forEach(tree => {
+        ctx.font = `${tree.size}px Arial`;
+        ctx.fillText("🌳", tree.x, tree.y);
+      });
+    }
+
+    function drawClouds() {
+      ctx.font = "24px Arial";
+      clouds.forEach(cloud => {
+        ctx.fillText("☁️", cloud.x, cloud.y);
+      });
+    }
+
+    function drawGround() {
+      ctx.fillStyle = "#2a2a2a";
+      ctx.fillRect(0, groundY + 10, canvas.width, canvas.height - groundY);
+      ctx.fillStyle = "green";
+      ctx.fillRect(0, groundY + 5, canvas.width, 5);
+    }
+
+    function drawMoon() {
+      ctx.beginPath();
+      ctx.arc(canvas.width - 80, 70, 25, 0, Math.PI * 2);
+      ctx.fillStyle = "white";
+      ctx.fill();
+    }
+
+    function updateCat() {
+      cat.y += cat.dy;
+      if (cat.y < groundY) {
+        cat.dy += cat.gravity;
+        cat.grounded = false;
+      } else {
+        cat.y = groundY;
+        cat.dy = 0;
+        cat.grounded = true;
+      }
+    }
+
+    function updateTrees() {
+      trees.forEach(tree => {
+        tree.x -= gameSpeed; 
+      });
+
+      if (trees.length === 0 || trees[trees.length - 1].x < canvas.width - (300 + Math.random() * 400)) {
+        trees.push({ x: canvas.width, y: groundY, size: 28 });
+      }
+
+      if (trees[0] && trees[0].x + 30 < 0) {
+        trees.shift();
+        score++;
+        if (score % 20 === 0) gameSpeed += 1;
+      }
+    }
+
+    function updateClouds() {
+      clouds.forEach(cloud => {
+        cloud.x -= 2; 
+      });
+
+      if (clouds.length === 0 || clouds[clouds.length - 1].x < canvas.width - (150 + Math.random() * 300)) {
+        clouds.push({ x: canvas.width, y: 50 + Math.random() * 100 });
+      }
+
+      if (clouds[0] && clouds[0].x + 30 < 0) {
+        clouds.shift();
+      }
+    }
+
+    function detectCollision() {
+      trees.forEach(tree => {
+        if (
+          cat.x < tree.x + 20 &&
+          cat.x + cat.width > tree.x &&
+          cat.y > tree.y - 25 &&
+          cat.y < tree.y + 10
+        ) {
+          gameOver = true;
+          document.getElementById("gameOverScreen").style.display = "flex";
+        }
+      });
+    }
+
+    function drawScore() {
+      ctx.fillStyle = "#fff";
+      ctx.font = "20px Arial";
+      ctx.fillText("Score: " + score, 10, 25);
+    }
+
+    function gameLoop() {
+      if (!gameStarted) return;
+
+      if (gameOver) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      updateCat();
+      updateTrees();
+      updateClouds();
+      detectCollision();
+
+      drawMoon();
+      drawClouds();
+      drawGround();
+      drawCat();
+      drawTrees();
+      drawScore();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function jump() {
+      if (cat.grounded && gameStarted && !gameOver) {
+        cat.dy = cat.jumpPower;
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space") jump();
+    });
+
+    canvas.addEventListener("touchstart", jump);
+    canvas.addEventListener("mousedown", jump);
+
+    // Start Game button
+    document.getElementById("startBtn").addEventListener("click", () => {
+      resetGame();
+      gameStarted = true;
+      document.getElementById("startScreen").style.display = "none";
+      gameLoop();
+    });
+
+    // Retry button
+    document.getElementById("retryBtn").addEventListener("click", () => {
+      resetGame();
+      document.getElementById("gameOverScreen").style.display = "none";
+      gameLoop();
+    });
+  </script>
+</body>
+</html>
